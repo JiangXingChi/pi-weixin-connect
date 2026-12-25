@@ -501,6 +501,94 @@ export class WeixinBridge {
 		}
 	}
 
+	/** 外部主动发送：列出已知用户（脱敏）。 */
+	listProactiveTargets() {
+		const users = new Set([
+			...this.contextTokens.keys(),
+			...this.lastInboundAt.keys(),
+			...(this.credentials?.userId ? [this.credentials.userId] : []),
+		]);
+		return [...users].map((u) => ({
+			user: maskId(u),
+			hasContextToken: this.contextTokens.has(u),
+			lastInboundAt: this.lastInboundAt.get(u) ? new Date(this.lastInboundAt.get(u)).toISOString() : null,
+		}));
+	}
+
+	/** 默认发送对象：优先已登录用户（有 token 时），否则最近入站用户。 */
+	#defaultTarget() {
+		const owner = this.credentials?.userId;
+		if (owner && this.contextTokens.has(owner)) return owner;
+		let best;
+		let latest = -1;
+		for (const [user, at] of this.lastInboundAt) {
+			if (at > latest) {
+				latest = at;
+				best = user;
+			}
+		}
+		return best || owner || undefined;
+	}
+
+	/**
+	 * 外部进程主动发一条文本（不进入模型会话）。
+	 * 返回 { ok, sent, code, error }，不抛异常。
+	 */
+	async sendProactive(text, { to, maxChunks } = {}) {
+		const out = { ok: false, sent: 0, code: null, error: null };
+		if (this.stopped) {
+			out.code = "stopped";
+			out.error = "bridge is stopped";
+			return out;
+		}
+		const body = typeof text === "string" ? text.trim() : "";
+		if (!body) {
+			out.code = "invalid";
+			out.error = "text is required";
+			return out;
+		}
+		const target = (typeof to === "string" && to.trim()) || this.#defaultTarget();
+		if (!target) {
+			out.code = "no_target";
+			out.error = "no target user known yet";
+			return out;
+		}
+		const contextToken = this.contextTokens.get(target);
+		if (!contextToken) {
+			out.code = "no_token";
+			out.error = "no context_token yet; the user must send a message after service start";
+			return out;
+		}
+		const windowMs = this.cfg.sessionWindowHours * 3600_000;
+		const last = this.lastInboundAt.get(target) || 0;
+		if (!last || Date.now() - last > windowMs) {
+			out.code = "window_expired";
+			out.error = "no inbound message within session window";
+			return out;
+		}
+		const before = this.stats.sent;
+		const inflight = {
+			item: { from: target, contextToken, at: last },
+			texts: [],
+			attemptsLeft: Math.max(1, Math.min(this.cfg.maxChunks, maxChunks ?? 3)),
+		};
+		try {
+			await this.#deliver(inflight, body);
+		} catch (err) {
+			out.code = "send_failed";
+			out.error = err?.message ?? String(err);
+			out.sent = this.stats.sent - before;
+			return out;
+		}
+		out.sent = this.stats.sent - before;
+		out.ok = out.sent > 0;
+		if (!out.ok) {
+			out.code = "not_sent";
+			out.error = "message was not sent (window closed or bridge stopped)";
+		}
+		return out;
+	}
+
 	/** 直接回复一条命令回执（不进入模型）。 */
 	async replyCommand(item, text) {
 		const inflight = { item, texts: [], attemptsLeft: this.cfg.maxChunks };
