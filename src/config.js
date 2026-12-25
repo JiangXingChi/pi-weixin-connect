@@ -46,6 +46,8 @@ export const DEFAULT_CONFIG = Object.freeze({
 	files: { enabled: true, maxCount: 3, maxBytes: 200 * 1024 * 1024, allowDirs: [] },
 	log: { file: "~/.pi/agent/pi-weixin-connect.log", level: "info", maxBytes: 2 * 1024 * 1024 },
 	endpoints: { base: "https://ilinkai.weixin.qq.com", cdn: "https://novac2c.cdn.weixin.qq.com/c2c" },
+	// 本地 HTTP 主动发送入口（仅 127.0.0.1，需 ~/.pi/agent/.pi-weixin/send.token）
+	proactive: { enabled: true, host: "127.0.0.1", port: 18790, maxChunks: 3 },
 });
 
 function mergeSection(base, value) {
@@ -113,6 +115,11 @@ export function loadConfig() {
 	cfg.log.file = expandHome(cfg.log.file || DEFAULT_CONFIG.log.file);
 	cfg.log.maxBytes = intIn(cfg.log.maxBytes, DEFAULT_CONFIG.log.maxBytes, 64 * 1024, 100 * 1024 * 1024);
 	cfg.endpoints = mergeSection(DEFAULT_CONFIG.endpoints, cfg.endpoints);
+	cfg.proactive = mergeSection(DEFAULT_CONFIG.proactive, cfg.proactive);
+	cfg.proactive.enabled = boolIn(cfg.proactive.enabled, DEFAULT_CONFIG.proactive.enabled);
+	cfg.proactive.host = String(cfg.proactive.host || DEFAULT_CONFIG.proactive.host);
+	cfg.proactive.port = intIn(cfg.proactive.port, DEFAULT_CONFIG.proactive.port, 1024, 65535);
+	cfg.proactive.maxChunks = intIn(cfg.proactive.maxChunks, DEFAULT_CONFIG.proactive.maxChunks, 1, 9);
 
 	if (process.env.PIWXCONNECT_DISABLED === "1") cfg.enabled = false;
 	if (process.env.PIWXCONNECT_BASE) cfg.endpoints.base = process.env.PIWXCONNECT_BASE;

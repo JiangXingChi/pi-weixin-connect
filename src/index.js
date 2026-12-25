@@ -34,6 +34,7 @@ import {
 	startManagedService,
 	stopService,
 } from "./service.js";
+import { startProactiveServer, stopProactiveServer } from "./proactive.js";
 import { maskId } from "./text.js";
 import { CODE, err } from "./i18n.js";
 
@@ -87,6 +88,7 @@ function newRuntime() {
 		api: undefined,
 		gateway: undefined,
 		bridge: undefined,
+		proactiveServer: undefined,
 		credentials: undefined,
 		error: null,
 		starting: false,
@@ -260,6 +262,8 @@ export default function createExtension(pi) {
 		} catch {
 			// ignore
 		}
+		stopProactiveServer(state.proactiveServer);
+		state.proactiveServer = undefined;
 		state.bridge?.stop();
 		state.gateway = undefined;
 		state.bridge = undefined;
@@ -416,6 +420,14 @@ export default function createExtension(pi) {
 
 			state.bridge = bridge;
 			state.gateway = gateway;
+			if (config.proactive.enabled) {
+				state.proactiveServer = startProactiveServer(bridge, {
+					host: config.proactive.host,
+					port: config.proactive.port,
+					tokenPath: path.join(baseDir(), ".pi-weixin", "send.token"),
+					log: state.logger,
+				});
+			}
 			setStatus(STATE_LABEL.connecting);
 			state.logger.info(`启动 iLink 长轮询：bot=${maskId(credentials.botId)} user=${maskId(credentials.userId)}`);
 			void gateway.start().catch((err) => {
