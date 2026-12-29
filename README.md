@@ -81,4 +81,4 @@ detached spawn as fallback). Logs go to the journal, or to
 
 ## License
 
-MIT
+MIT + No Capture License (MITNC-1.1) — see [LICENSE](LICENSE).

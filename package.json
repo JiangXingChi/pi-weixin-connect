@@ -3,7 +3,7 @@
 	"version": "0.2.1",
 	"description": "微信 ClawBot（iLink）⇄ 当前 Pi 会话：私聊、文本收发、后台常驻（Linux）",
 	"type": "module",
-	"license": "MIT",
+	"license": "SEE LICENSE IN LICENSE",
 	"keywords": [
 		"pi-package",
 		"pi",
