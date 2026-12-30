@@ -44,3 +44,9 @@ systemd 单元用 `scripts/install-service.sh` 安装，日志 `~/.pi/agent/pi-w
 - `review/` 保留每轮审改记录；修改后必须重跑 `node --test`。
 - 凭证文件必须 0600；日志里 token 只留前 6 位。
 - 不实现群聊、主动推送、语音合成（见 PLAN 非目标）。
+
+## 配置补充（2026-12-30）
+
+- `~/.pi/agent/pi-weixin-connect.json` 可配 `extensions: ["~/.pi/agent/extensions/pi-status.ts"]`：在
+  `--no-extensions` 隔离基础上额外显式加载的 pi 扩展（`builtin:xxx` 原样透传，不存在的路径跳过并在 stderr 告警）。
+  默认空数组保持隔离；非数组值按空数组处理。

@@ -39,6 +39,8 @@ export const DEFAULT_CONFIG = Object.freeze({
 	emptyReply: "(pi returned no text this round)",
 	dedupeTtlMs: 10 * 60 * 1000,
 	lock: true,
+	// 额外加载的 pi 扩展（路径或 builtin:xxx）；空数组 = 只加载本扩展（隔离）
+	extensions: [],
 	// standalone：微信跑独立后台进程/会话（默认，避免陷进“共享会话”的坑）
 	// inline：挂在当前 Pi 进程里（兼容旧行为）
 	service: { mode: "standalone", sessionId: "pi-weixin-connect-service" },
@@ -97,6 +99,9 @@ export function loadConfig() {
 	cfg.sessionWindowHours = intIn(cfg.sessionWindowHours, DEFAULT_CONFIG.sessionWindowHours, 1, 24);
 	cfg.maxQueue = intIn(cfg.maxQueue, DEFAULT_CONFIG.maxQueue, 1, 200);
 	cfg.dedupeTtlMs = intIn(cfg.dedupeTtlMs, DEFAULT_CONFIG.dedupeTtlMs, 1000, 86_400_000);
+	cfg.extensions = Array.isArray(cfg.extensions)
+		? cfg.extensions.map(expandHome).map((v) => String(v).trim()).filter(Boolean)
+		: [];
 	cfg.service = mergeSection(DEFAULT_CONFIG.service, cfg.service);
 	cfg.service.mode = cfg.service.mode === "inline" ? "inline" : "standalone";
 	cfg.service.sessionId = String(cfg.service.sessionId || DEFAULT_CONFIG.service.sessionId).replace(/[^\w.-]/g, "-");

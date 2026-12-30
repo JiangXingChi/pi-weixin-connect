@@ -104,9 +104,35 @@ function pumpStdout(stream) {
 	stream.on("error", () => {});
 }
 
+function extraExtensionFlags(config) {
+	const flags = [];
+	for (const wanted of config?.extensions ?? []) {
+		const value = String(wanted);
+		if (value.startsWith("builtin:")) {
+			flags.push("--extension", value);
+			continue;
+		}
+		if (!fs.existsSync(value)) {
+			console.error(`[pi-weixin-connect] 找不到扩展：${value}（跳过）`);
+			continue;
+		}
+		flags.push("--extension", value);
+	}
+	return flags;
+}
+
 function buildPlan() {
-	loadConfig();
-	const args = ["--mode", "rpc", "--session-id", String(sessionId), "--no-extensions", "--extension", root];
+	const { config } = loadConfig();
+	const args = [
+		"--mode",
+		"rpc",
+		"--session-id",
+		String(sessionId),
+		"--no-extensions",
+		"--extension",
+		root,
+		...extraExtensionFlags(config),
+	];
 	if (provider) args.push("--provider", provider);
 	if (model) args.push("--model", model);
 	return args;
